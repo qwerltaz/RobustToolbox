@@ -225,6 +225,17 @@ public sealed partial class AudioComponent : Component, IAudioSource
     }
 
     /// <summary>
+    /// <see cref="IAudioSource.IgnoreMasterLowpass"/>
+    /// </summary>
+    [ViewVariables]
+    [Access(Other = AccessPermissions.ReadWriteExecute)]
+    public bool IgnoreMasterLowpass
+    {
+        get => Source.IgnoreMasterLowpass;
+        set => Source.IgnoreMasterLowpass = value;
+    }
+
+    /// <summary>
     /// <see cref="IAudioSource.PlaybackPosition"/>
     /// </summary>
     [ViewVariables]

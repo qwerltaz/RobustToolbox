@@ -77,6 +77,9 @@ internal partial class DummyAudioSource : IAudioSource
     public float Occlusion { get; set; }
 
     /// <inheritdoc />
+    public bool IgnoreMasterLowpass { get; set; }
+
+    /// <inheritdoc />
     public float PlaybackPosition { get; set; }
 
     /// <inheritdoc />

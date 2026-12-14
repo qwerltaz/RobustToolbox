@@ -260,6 +260,48 @@ internal partial class AudioManager
 
     public float FadeGain { get; private set; } = 1f;
 
+    private float _masterLowpass;
+
+    /// <inheritdoc />
+    public void SetMasterLowpass(float amount)
+    {
+        amount = Math.Clamp(amount, 0f, 1f);
+
+        if (MathF.Abs(_masterLowpass - amount) < 0.0001f)
+            return;
+
+        _masterLowpass = amount;
+
+        // Re-apply the combined filter on every live source.
+        foreach (var source in _audioSources.Values)
+        {
+            if (source.TryGetTarget(out var target))
+                target.UpdateFilter();
+        }
+
+        foreach (var source in _bufferedAudioSources.Values)
+        {
+            if (source.TryGetTarget(out var target))
+                target.UpdateFilter();
+        }
+    }
+
+    /// <inheritdoc />
+    public float MasterLowpass => _masterLowpass;
+
+    /// <summary>
+    /// The high-frequency gain applied by the master low-pass, 1.0 meaning no attenuation.
+    /// The overall gain is deliberately left untouched: muffling should shape the timbre,
+    /// while overall volume changes are handled separately (e.g. through the listener gain).
+    /// </summary>
+    internal float MasterLowpassGainHF => MathF.Exp(-8f * _masterLowpass);
+
+    /// <summary>
+    /// The overall gain reduction applied by the master low-pass on devices without EFX support,
+    /// where filtering is unavailable and muffling can only be approximated by making things quieter.
+    /// </summary>
+    internal float MasterLowpassGainFactor => MathF.Exp(-2f * _masterLowpass);
+
     private void ApplyMasterGain()
     {
         var effectiveGain = BaseGain * FadeGain;

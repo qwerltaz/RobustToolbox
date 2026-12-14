@@ -86,6 +86,14 @@ internal sealed class HeadlessAudioManager : IAudioInternal
     public float FadeGain { get; private set; } = 1f;
 
     /// <inheritdoc />
+    public void SetMasterLowpass(float amount)
+    {
+        MasterLowpass = Math.Clamp(amount, 0f, 1f);
+    }
+
+    public float MasterLowpass { get; private set; }
+
+    /// <inheritdoc />
     public void SetAttenuation(Attenuation attenuation)
     {
     }

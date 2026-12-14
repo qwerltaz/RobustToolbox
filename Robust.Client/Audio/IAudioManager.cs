@@ -38,6 +38,23 @@ public interface IAudioManager
     void SetMasterGain(float gain);
 
     /// <summary>
+    /// Sets a global low-pass "muffle" that is applied to every audio source, except sources
+    /// that opted out through <see cref="Robust.Shared.Audio.Sources.IAudioSource.IgnoreMasterLowpass"/>.
+    /// 0 means no muffling, 1 means maximum muffling.
+    /// </summary>
+    /// <remarks>
+    /// This is implemented per-source with an OpenAL EFX low-pass filter. On devices without
+    /// EFX support a plain gain reduction is used instead. The filter parameters can be updated
+    /// at any time, including per-frame, to animate the muffling.
+    /// </remarks>
+    void SetMasterLowpass(float amount);
+
+    /// <summary>
+    /// The current global low-pass amount, see <see cref="SetMasterLowpass"/>.
+    /// </summary>
+    float MasterLowpass { get; }
+
+    /// <summary>
     /// Helper method for decoding device names into unicode, provided by OpenAL (by <see cref="GetAudioDevices"/> method) for display.
     /// <b>Make sure to use converted names only for display and not for setting device, as it will break audio.</b>
     /// </summary>
