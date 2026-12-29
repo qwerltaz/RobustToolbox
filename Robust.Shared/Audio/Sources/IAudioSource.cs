@@ -70,7 +70,7 @@ public interface IAudioSource : IDisposable
     float Occlusion { get; set; }
 
     /// <summary>
-    /// If true, this source ignores the global master low-pass set through the audio manager.
+    /// If true, this source ignores the global master filter set through the audio manager.
     /// Useful for sounds that are meant to be heard "from the inside", like a tinnitus ringing.
     /// </summary>
     bool IgnoreMasterLowpass { get; set; }

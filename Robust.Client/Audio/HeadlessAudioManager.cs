@@ -86,15 +86,29 @@ internal sealed class HeadlessAudioManager : IAudioInternal
     public float FadeGain { get; private set; } = 1f;
 
     /// <inheritdoc />
-    public void SetMasterLowpass(float amount)
+    public void SetMasterFilter(MasterFilterType type, float amount)
     {
-        if (float.IsNaN(amount))
-            return;
-
-        MasterLowpass = Math.Clamp(amount, 0f, 1f);
+        if (MasterFilterUtils.TryNormalize(type, amount, out var normalizedType, out var normalizedAmount))
+        {
+            MasterFilter = normalizedType;
+            MasterFilterAmount = normalizedAmount;
+        }
     }
 
-    public float MasterLowpass { get; private set; }
+    /// <inheritdoc />
+    public MasterFilterType MasterFilter { get; private set; }
+
+    /// <inheritdoc />
+    public float MasterFilterAmount { get; private set; }
+
+    /// <inheritdoc />
+    public void SetMasterLowpass(float amount)
+    {
+        SetMasterFilter(amount > 0f ? MasterFilterType.Lowpass : MasterFilterType.None, amount);
+    }
+
+    /// <inheritdoc />
+    public float MasterLowpass => MasterFilter == MasterFilterType.Lowpass ? MasterFilterAmount : 0f;
 
     /// <inheritdoc />
     public void SetAttenuation(Attenuation attenuation)

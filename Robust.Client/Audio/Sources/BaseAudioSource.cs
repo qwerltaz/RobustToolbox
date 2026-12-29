@@ -29,7 +29,7 @@ public abstract class BaseAudioSource : IAudioSource
     internal readonly AudioManager Master;
 
     /// <summary>
-    /// Logical gain of the source. Occlusion and master low-pass attenuation are applied on
+    /// Logical gain of the source. Occlusion and master filter attenuation are applied on
     /// top of this when pushing the effective gain to OpenAL, so this excludes them.
     /// </summary>
     private float _gain;
@@ -46,10 +46,10 @@ public abstract class BaseAudioSource : IAudioSource
         SourceHandle = sourceHandle;
         AL.GetSource(SourceHandle, ALSourcef.Gain, out _gain);
 
-        // If a global master low-pass is active, apply it right away so sources spawned while
-        // muffled start out muffled. This matters especially for global sounds, whose occlusion
+        // If a global master filter is active, apply it right away so sources spawned while
+        // filtered start out filtered. This matters especially for global sounds, whose occlusion
         // is never touched by the audio system's per-frame processing.
-        if (master.MasterLowpass > 0f)
+        if (master.MasterFilter != MasterFilterType.None)
             UpdateFilter();
     }
 
@@ -371,9 +371,9 @@ public abstract class BaseAudioSource : IAudioSource
 
     /// <summary>
     /// (Re)applies the direct filter of this source by combining the per-source occlusion with
-    /// the global master low-pass, and pushes the effective gain to OpenAL. OpenAL only allows
+    /// the global master filter, and pushes the effective gain to OpenAL. OpenAL only allows
     /// a single direct filter per source and cannot chain filters, so both effects are merged
-    /// into one low-pass filter instead: the frequency responses are multiplied, which closely
+    /// into one filter instead: the frequency responses are multiplied, which closely
     /// approximates two filters in series.
     /// </summary>
     internal void UpdateFilter()
@@ -390,16 +390,38 @@ public abstract class BaseAudioSource : IAudioSource
 
         if (IsEfxSupported)
         {
-            if (!_ignoreMasterLowpass)
-                cutoff *= Master.MasterLowpassGainHF;
+            var filterType = FilterType.Lowpass;
+            var gainLF = 1f;
+            var gainHF = cutoff;
 
-            SetDirectFilterEfx(gain, cutoff);
+            if (!_ignoreMasterLowpass)
+            {
+                switch (Master.MasterFilter)
+                {
+                    case MasterFilterType.Lowpass:
+                        gainHF *= Master.MasterFilterGainHF;
+                        break;
+                    case MasterFilterType.Highpass:
+                        // Occlusion is a low-pass, so a band-pass is used to combine its
+                        // high-frequency attenuation with the master high-pass's low-frequency attenuation.
+                        filterType = FilterType.Bandpass;
+                        gainLF = Master.MasterFilterGainLF;
+                        break;
+                    case MasterFilterType.Bandpass:
+                        filterType = FilterType.Bandpass;
+                        gainLF = Master.MasterFilterGainLF;
+                        gainHF *= Master.MasterFilterGainHF;
+                        break;
+                }
+            }
+
+            SetDirectFilterEfx(filterType, gain, gainLF, gainHF);
         }
         else
         {
             var filterGain = gain * gain * gain;
             if (!_ignoreMasterLowpass)
-                filterGain *= Master.MasterLowpassGainFactor;
+                filterGain *= Master.MasterFilterFallbackGain;
 
             effectiveGain *= filterGain;
         }
@@ -409,16 +431,28 @@ public abstract class BaseAudioSource : IAudioSource
         Master._checkAlError();
     }
 
-    private void SetDirectFilterEfx(float gain, float cutoff)
+    private void SetDirectFilterEfx(FilterType type, float gain, float gainLF, float gainHF)
     {
         if (FilterHandle == 0)
-        {
             FilterHandle = ALC.EFX.GenFilter();
-            ALC.EFX.Filter(FilterHandle, FilterInteger.FilterType, (int) FilterType.Lowpass);
+
+        ALC.EFX.Filter(FilterHandle, FilterInteger.FilterType, (int) type);
+
+        switch (type)
+        {
+            case FilterType.Lowpass:
+                ALC.EFX.Filter(FilterHandle, FilterFloat.LowpassGain, gain);
+                ALC.EFX.Filter(FilterHandle, FilterFloat.LowpassGainHF, gainHF);
+                break;
+            case FilterType.Bandpass:
+                ALC.EFX.Filter(FilterHandle, FilterFloat.BandpassGain, gain);
+                ALC.EFX.Filter(FilterHandle, FilterFloat.BandpassGainLF, gainLF);
+                ALC.EFX.Filter(FilterHandle, FilterFloat.BandpassGainHF, gainHF);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(type), type, null);
         }
 
-        ALC.EFX.Filter(FilterHandle, FilterFloat.LowpassGain, gain);
-        ALC.EFX.Filter(FilterHandle, FilterFloat.LowpassGainHF, cutoff);
         AL.Source(SourceHandle, ALSourcei.EfxDirectFilter, FilterHandle);
     }
 

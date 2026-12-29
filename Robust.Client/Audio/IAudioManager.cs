@@ -38,19 +38,39 @@ public interface IAudioManager
     void SetMasterGain(float gain);
 
     /// <summary>
-    /// Sets a global low-pass "muffle" that is applied to every audio source, except sources
+    /// Sets a global master filter that is applied to every audio source, except sources
     /// that opted out through <see cref="Robust.Shared.Audio.Sources.IAudioSource.IgnoreMasterLowpass"/>.
-    /// 0 means no muffling, 1 means maximum muffling.
+    /// Only one master filter can be active at a time. A value of 0 disables the filter,
+    /// 1 means maximum attenuation.
     /// </summary>
     /// <remarks>
-    /// This is implemented per-source with an OpenAL EFX low-pass filter. On devices without
-    /// EFX support a plain gain reduction is used instead. The filter parameters can be updated
-    /// at any time, including per-frame, to animate the muffling.
+    /// This is implemented per-source with an OpenAL EFX direct filter. On devices without
+    /// EFX support a plain gain reduction is used instead. A low-pass attenuates high
+    /// frequencies, a high-pass attenuates low frequencies, and a band-pass attenuates both.
+    /// The filter parameters can be updated at any time, including per-frame, to animate the
+    /// effect.
     /// </remarks>
+    void SetMasterFilter(MasterFilterType type, float amount);
+
+    /// <summary>
+    /// The active global master filter type, see <see cref="SetMasterFilter"/>.
+    /// </summary>
+    MasterFilterType MasterFilter { get; }
+
+    /// <summary>
+    /// The amount of the active global master filter, see <see cref="SetMasterFilter"/>.
+    /// </summary>
+    float MasterFilterAmount { get; }
+
+    /// <summary>
+    /// Convenience method for <see cref="SetMasterFilter"/> with <see cref="MasterFilterType.Lowpass"/>.
+    /// Setting this to 0 disables the master filter.
+    /// </summary>
     void SetMasterLowpass(float amount);
 
     /// <summary>
-    /// The current global low-pass amount, see <see cref="SetMasterLowpass"/>.
+    /// The current global low-pass amount if the active master filter is a low-pass, otherwise 0.
+    /// See <see cref="SetMasterLowpass"/>.
     /// </summary>
     float MasterLowpass { get; }
 

@@ -260,27 +260,49 @@ internal partial class AudioManager
 
     public float FadeGain { get; private set; } = 1f;
 
-    private float _masterLowpass;
+    private const float MasterFilterFrequencyExponent = 8f;
+    private const float MasterFilterFallbackExponent = 2f;
+    private const float MasterFilterChangeThreshold = 0.0001f;
+
+    private MasterFilterType _masterFilter;
+    private float _masterFilterAmount;
 
     /// <inheritdoc />
-    public void SetMasterLowpass(float amount)
+    public void SetMasterFilter(MasterFilterType type, float amount)
     {
-        if (float.IsNaN(amount))
+        if (!MasterFilterUtils.TryNormalize(type, amount, out var normalizedType, out var normalizedAmount))
         {
-            OpenALSawmill.Error("Tried to set NaN master lowpass, ignoring.");
+            OpenALSawmill.Error($"Tried to set invalid master filter ({type}, {amount}), ignoring.");
             return;
         }
 
-        amount = Math.Clamp(amount, 0f, 1f);
-
-        if (MathF.Abs(_masterLowpass - amount) < 0.0001f)
+        if (_masterFilter == normalizedType
+            && MathF.Abs(_masterFilterAmount - normalizedAmount) < MasterFilterChangeThreshold)
+        {
             return;
+        }
 
-        _masterLowpass = amount;
+        _masterFilter = normalizedType;
+        _masterFilterAmount = normalizedAmount;
 
         // Re-apply the combined filter on every live source.
         UpdateAllSourceFilters();
     }
+
+    /// <inheritdoc />
+    public MasterFilterType MasterFilter => _masterFilter;
+
+    /// <inheritdoc />
+    public float MasterFilterAmount => _masterFilterAmount;
+
+    /// <inheritdoc />
+    public void SetMasterLowpass(float amount)
+    {
+        SetMasterFilter(amount > 0f ? MasterFilterType.Lowpass : MasterFilterType.None, amount);
+    }
+
+    /// <inheritdoc />
+    public float MasterLowpass => _masterFilter == MasterFilterType.Lowpass ? _masterFilterAmount : 0f;
 
     private void UpdateAllSourceFilters()
     {
@@ -297,21 +319,27 @@ internal partial class AudioManager
         }
     }
 
-    /// <inheritdoc />
-    public float MasterLowpass => _masterLowpass;
+    /// <summary>
+    /// The low-frequency gain applied by the master filter, 1.0 meaning no attenuation.
+    /// </summary>
+    internal float MasterFilterGainLF =>
+        _masterFilter is MasterFilterType.Highpass or MasterFilterType.Bandpass
+            ? MathF.Exp(-MasterFilterFrequencyExponent * _masterFilterAmount)
+            : 1f;
 
     /// <summary>
-    /// The high-frequency gain applied by the master low-pass, 1.0 meaning no attenuation.
-    /// The overall gain is deliberately left untouched: muffling should shape the timbre,
-    /// while overall volume changes are handled separately (e.g. through the listener gain).
+    /// The high-frequency gain applied by the master filter, 1.0 meaning no attenuation.
     /// </summary>
-    internal float MasterLowpassGainHF => MathF.Exp(-8f * _masterLowpass);
+    internal float MasterFilterGainHF =>
+        _masterFilter is MasterFilterType.Lowpass or MasterFilterType.Bandpass
+            ? MathF.Exp(-MasterFilterFrequencyExponent * _masterFilterAmount)
+            : 1f;
 
     /// <summary>
-    /// The overall gain reduction applied by the master low-pass on devices without EFX support,
-    /// where filtering is unavailable and muffling can only be approximated by making things quieter.
+    /// The overall gain reduction applied by the master filter on devices without EFX support,
+    /// where filtering is unavailable and the effect can only be approximated by making things quieter.
     /// </summary>
-    internal float MasterLowpassGainFactor => MathF.Exp(-2f * _masterLowpass);
+    internal float MasterFilterFallbackGain => MathF.Exp(-MasterFilterFallbackExponent * _masterFilterAmount);
 
     private void ApplyMasterGain()
     {
