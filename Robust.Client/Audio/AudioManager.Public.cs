@@ -265,6 +265,12 @@ internal partial class AudioManager
     /// <inheritdoc />
     public void SetMasterLowpass(float amount)
     {
+        if (float.IsNaN(amount))
+        {
+            OpenALSawmill.Error("Tried to set NaN master lowpass, ignoring.");
+            return;
+        }
+
         amount = Math.Clamp(amount, 0f, 1f);
 
         if (MathF.Abs(_masterLowpass - amount) < 0.0001f)
@@ -273,6 +279,11 @@ internal partial class AudioManager
         _masterLowpass = amount;
 
         // Re-apply the combined filter on every live source.
+        UpdateAllSourceFilters();
+    }
+
+    private void UpdateAllSourceFilters()
+    {
         foreach (var source in _audioSources.Values)
         {
             if (source.TryGetTarget(out var target))

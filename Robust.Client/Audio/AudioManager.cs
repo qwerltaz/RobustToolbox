@@ -237,6 +237,8 @@ internal sealed partial class AudioManager : IAudioInternal
             ReloadDeviceExtensions();
             IsEfxSupported = HasAlDeviceExtension("ALC_EXT_EFX");
             SetMasterGain(_cfg.GetCVar(CVars.AudioMasterVolume));
+            // Existing sources may need to switch between EFX filters and the gain fallback.
+            UpdateAllSourceFilters();
             return;
         }
 

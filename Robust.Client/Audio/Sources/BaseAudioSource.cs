@@ -29,7 +29,8 @@ public abstract class BaseAudioSource : IAudioSource
     internal readonly AudioManager Master;
 
     /// <summary>
-    /// Prior gain that was set.
+    /// Logical gain of the source. Occlusion and master low-pass attenuation are applied on
+    /// top of this when pushing the effective gain to OpenAL, so this excludes them.
     /// </summary>
     private float _gain;
 
@@ -209,9 +210,7 @@ public abstract class BaseAudioSource : IAudioSource
         get
         {
             _checkDisposed();
-            AL.GetSource(SourceHandle, ALSourcef.Gain, out var gain);
-            Master._checkAlError();
-            return gain;
+            return _gain;
         }
         set
         {
@@ -222,17 +221,8 @@ public abstract class BaseAudioSource : IAudioSource
             }
 
             _checkDisposed();
-            var priorOcclusion = 1f;
-            if (!IsEfxSupported)
-            {
-                AL.GetSource(SourceHandle, ALSourcef.Gain, out var priorGain);
-                // Default to 0 to avoid spiking audio, just means it will be muted for a frame in this case.
-                priorOcclusion = _gain == 0 ? 1f : priorGain / _gain;
-            }
-
             _gain = value;
-            AL.Source(SourceHandle, ALSourcef.Gain, _gain * priorOcclusion);
-            Master.LogALError($"Gain is {_gain:0.00} and priorOcclusion is {priorOcclusion:0.00}. EFX supported: {IsEfxSupported}");
+            UpdateFilter();
         }
     }
 
@@ -381,16 +371,22 @@ public abstract class BaseAudioSource : IAudioSource
 
     /// <summary>
     /// (Re)applies the direct filter of this source by combining the per-source occlusion with
-    /// the global master low-pass. OpenAL only allows a single direct filter per source and
-    /// cannot chain filters, so both effects are merged into one low-pass filter instead:
-    /// the frequency responses are multiplied, which closely approximates two filters in series.
+    /// the global master low-pass, and pushes the effective gain to OpenAL. OpenAL only allows
+    /// a single direct filter per source and cannot chain filters, so both effects are merged
+    /// into one low-pass filter instead: the frequency responses are multiplied, which closely
+    /// approximates two filters in series.
     /// </summary>
     internal void UpdateFilter()
     {
-        _checkDisposed();
+        // Sources disposed on another thread stay in the tracking dictionaries until the
+        // dispose queue is flushed, even though their handle is already invalid.
+        if (_isDisposed())
+            return;
 
         var cutoff = MathF.Exp(-_occlusion);
         var gain = MathF.Pow(cutoff, 0.1f);
+
+        var effectiveGain = _gain;
 
         if (IsEfxSupported)
         {
@@ -405,8 +401,10 @@ public abstract class BaseAudioSource : IAudioSource
             if (!_ignoreMasterLowpass)
                 filterGain *= Master.MasterLowpassGainFactor;
 
-            AL.Source(SourceHandle, ALSourcef.Gain, _gain * filterGain);
+            effectiveGain *= filterGain;
         }
+
+        AL.Source(SourceHandle, ALSourcef.Gain, effectiveGain);
 
         Master._checkAlError();
     }

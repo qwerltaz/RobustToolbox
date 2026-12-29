@@ -88,6 +88,9 @@ internal sealed class HeadlessAudioManager : IAudioInternal
     /// <inheritdoc />
     public void SetMasterLowpass(float amount)
     {
+        if (float.IsNaN(amount))
+            return;
+
         MasterLowpass = Math.Clamp(amount, 0f, 1f);
     }
 
