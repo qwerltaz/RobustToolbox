@@ -295,15 +295,6 @@ internal partial class AudioManager
     /// <inheritdoc />
     public float MasterFilterAmount => _masterFilterAmount;
 
-    /// <inheritdoc />
-    public void SetMasterLowpass(float amount)
-    {
-        SetMasterFilter(amount > 0f ? MasterFilterType.Lowpass : MasterFilterType.None, amount);
-    }
-
-    /// <inheritdoc />
-    public float MasterLowpass => _masterFilter == MasterFilterType.Lowpass ? _masterFilterAmount : 0f;
-
     private void UpdateAllSourceFilters()
     {
         foreach (var source in _audioSources.Values)

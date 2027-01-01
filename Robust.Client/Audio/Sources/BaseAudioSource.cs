@@ -36,7 +36,7 @@ public abstract class BaseAudioSource : IAudioSource
 
     private float _occlusion;
 
-    private bool _ignoreMasterLowpass;
+    private bool _ignoreMasterFilter;
 
     private bool IsEfxSupported => Master.IsEfxSupported;
 
@@ -293,13 +293,13 @@ public abstract class BaseAudioSource : IAudioSource
     }
 
     /// <inheritdoc />
-    public bool IgnoreMasterLowpass
+    public bool IgnoreMasterFilter
     {
-        get => _ignoreMasterLowpass;
+        get => _ignoreMasterFilter;
         set
         {
             _checkDisposed();
-            _ignoreMasterLowpass = value;
+            _ignoreMasterFilter = value;
             UpdateFilter();
         }
     }
@@ -394,7 +394,7 @@ public abstract class BaseAudioSource : IAudioSource
             var gainLF = 1f;
             var gainHF = cutoff;
 
-            if (!_ignoreMasterLowpass)
+            if (!_ignoreMasterFilter)
             {
                 switch (Master.MasterFilter)
                 {
@@ -420,7 +420,7 @@ public abstract class BaseAudioSource : IAudioSource
         else
         {
             var filterGain = gain * gain * gain;
-            if (!_ignoreMasterLowpass)
+            if (!_ignoreMasterFilter)
                 filterGain *= Master.MasterFilterFallbackGain;
 
             effectiveGain *= filterGain;

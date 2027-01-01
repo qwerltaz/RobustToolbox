@@ -225,14 +225,14 @@ public sealed partial class AudioComponent : Component, IAudioSource
     }
 
     /// <summary>
-    /// <see cref="IAudioSource.IgnoreMasterLowpass"/>
+    /// <see cref="IAudioSource.IgnoreMasterFilter"/>
     /// </summary>
     [ViewVariables]
     [Access(Other = AccessPermissions.ReadWriteExecute)]
-    public bool IgnoreMasterLowpass
+    public bool IgnoreMasterFilter
     {
-        get => Source.IgnoreMasterLowpass;
-        set => Source.IgnoreMasterLowpass = value;
+        get => Source.IgnoreMasterFilter;
+        set => Source.IgnoreMasterFilter = value;
     }
 
     /// <summary>

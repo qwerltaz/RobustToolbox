@@ -39,7 +39,7 @@ public interface IAudioManager
 
     /// <summary>
     /// Sets a global master filter that is applied to every audio source, except sources
-    /// that opted out through <see cref="Robust.Shared.Audio.Sources.IAudioSource.IgnoreMasterLowpass"/>.
+    /// that opted out through <see cref="Robust.Shared.Audio.Sources.IAudioSource.IgnoreMasterFilter"/>.
     /// Only one master filter can be active at a time. A value of 0 disables the filter,
     /// 1 means maximum attenuation.
     /// </summary>
@@ -66,13 +66,19 @@ public interface IAudioManager
     /// Convenience method for <see cref="SetMasterFilter"/> with <see cref="MasterFilterType.Lowpass"/>.
     /// Setting this to 0 disables the master filter.
     /// </summary>
-    void SetMasterLowpass(float amount);
+    void SetMasterLowpass(float amount)
+    {
+        SetMasterFilter(amount > 0f ? MasterFilterType.Lowpass : MasterFilterType.None, amount);
+    }
 
     /// <summary>
     /// The current global low-pass amount if the active master filter is a low-pass, otherwise 0.
     /// See <see cref="SetMasterLowpass"/>.
     /// </summary>
-    float MasterLowpass { get; }
+    float MasterLowpass
+    {
+        get => MasterFilter == MasterFilterType.Lowpass ? MasterFilterAmount : 0f;
+    }
 
     /// <summary>
     /// Helper method for decoding device names into unicode, provided by OpenAL (by <see cref="GetAudioDevices"/> method) for display.

@@ -102,15 +102,6 @@ internal sealed class HeadlessAudioManager : IAudioInternal
     public float MasterFilterAmount { get; private set; }
 
     /// <inheritdoc />
-    public void SetMasterLowpass(float amount)
-    {
-        SetMasterFilter(amount > 0f ? MasterFilterType.Lowpass : MasterFilterType.None, amount);
-    }
-
-    /// <inheritdoc />
-    public float MasterLowpass => MasterFilter == MasterFilterType.Lowpass ? MasterFilterAmount : 0f;
-
-    /// <inheritdoc />
     public void SetAttenuation(Attenuation attenuation)
     {
     }
